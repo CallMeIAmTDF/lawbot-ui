@@ -1,103 +1,149 @@
-import Image from "next/image";
+'use client'
 
-export default function Home() {
-  return (
-    <div className="font-sans grid grid-rows-[20px_1fr_20px] items-center justify-items-center min-h-screen p-8 pb-20 gap-16 sm:p-20">
-      <main className="flex flex-col gap-[32px] row-start-2 items-center sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={180}
-          height={38}
-          priority
-        />
-        <ol className="font-mono list-inside list-decimal text-sm/6 text-center sm:text-left">
-          <li className="mb-2 tracking-[-.01em]">
-            Get started by editing{" "}
-            <code className="bg-black/[.05] dark:bg-white/[.06] font-mono font-semibold px-1 py-0.5 rounded">
-              src/app/page.tsx
-            </code>
-            .
-          </li>
-          <li className="tracking-[-.01em]">
-            Save and see your changes instantly.
-          </li>
-        </ol>
+import {useState, useEffect, useCallback} from 'react'
+import { motion } from 'framer-motion'
+import Navbar from '@/components/ui/navbar'
+import FileCard from '@/components/file-card'
+import SearchFilters from '@/components/search-filters'
+import { Button } from '@/components/ui/button'
+import {FileCard as FileCardType, FileSearchRequest, Pageable} from '@/lib/types'
+import { MessageCircle, Scale, Shield, Zap, ChevronRight } from 'lucide-react'
+import Link from 'next/link'
+import {apiGet, apiPost} from "@/lib/api";
+import {toast} from "sonner";
 
-        <div className="flex gap-4 items-center flex-col sm:flex-row">
-          <a
-            className="rounded-full border border-solid border-transparent transition-colors flex items-center justify-center bg-foreground text-background gap-2 hover:bg-[#383838] dark:hover:bg-[#ccc] font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 sm:w-auto"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={20}
-              height={20}
-            />
-            Deploy now
-          </a>
-          <a
-            className="rounded-full border border-solid border-black/[.08] dark:border-white/[.145] transition-colors flex items-center justify-center hover:bg-[#f2f2f2] dark:hover:bg-[#1a1a1a] hover:border-transparent font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 w-full sm:w-auto md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Read our docs
-          </a>
+const categories = [
+    "Luật Dân sự",
+    "Luật Hình sự",
+    "Luật Lao động",
+    "Luật Đất đai",
+    "Luật Thương mại",
+    "Luật Hành chính",
+    "Luật Khoa học, công nghệ"
+];
+
+export default function HomePage() {
+    const [files, setFiles] = useState<FileCardType[]>()
+    const [filteredFiles, setFilteredFiles] = useState<FileCardType[]>()
+    const [isLoading, setIsLoading] = useState(false)
+    const [totalPages, setTotalPages] = useState(0)
+    const [page, setPage] = useState(0)
+
+    const handleSearch = useCallback(async (request: FileSearchRequest) => {
+        setIsLoading(true);
+        try{
+            const data = await apiPost<Pageable<FileCardType>>('/file/search', request);
+            setFilteredFiles(data.content)
+            setTotalPages(data.totalPages)
+            setPage(data.pageable.pageNumber)
+        }catch (err){
+            toast.error("Lỗi tải dữ liệu");
+            setFilteredFiles([])
+            setTotalPages(0)
+            setPage(0)
+        }
+        setIsLoading(false)
+    }, [files, page]);
+
+    return (
+        <div className="min-h-screen bg-gradient-to-br from-slate-50">
+            <Navbar />
+            <section className="py-5 px-4 sm:px-6 lg:px-8 bg-white">
+                <div className="max-w-7xl mx-auto">
+                    <motion.div
+                        initial={{ opacity: 0, y: 20 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ duration: 0.8, delay: 0.6 }}
+                        className="text-center mb-12"
+                    >
+                        <h2 className="text-3xl font-bold text-slate-900 mb-4">Thư viện văn bản pháp lý</h2>
+                    </motion.div>
+                    <div className="mb-8">
+                        <SearchFilters onSearch={handleSearch} categories={categories} />
+                    </div>
+                    {isLoading ? (
+                        <div className="flex justify-center items-center py-12">
+                            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
+                        </div>
+                    ) : (
+                        <div className="max-h-[600px] overflow-y-auto pr-2">
+                            <motion.div
+                                initial={{opacity: 0}}
+                                animate={{opacity: 1}}
+                                transition={{duration: 0.5}}
+                                className="grid md:grid-cols-2 lg:grid-cols-3 gap-6"
+                            >
+                                {filteredFiles && filteredFiles.map((file, index) => (
+                                    <motion.div
+                                        key={file.id}
+                                        initial={{opacity: 0, y: 20}}
+                                        animate={{opacity: 1, y: 0}}
+                                        transition={{duration: 0.5, delay: index * 0.1}}
+                                    >
+                                        <FileCard file={file}/>
+                                    </motion.div>
+                                ))}
+                            </motion.div>
+                            {totalPages > 1 && (
+                                <div className="flex justify-center items-center gap-2 mt-6">
+                                    <Button
+                                        variant="outline"
+                                        size="sm"
+                                        disabled={page === 0}
+                                        onClick={() => setPage(prevState => prevState - 1)}
+                                    >
+                                        Prev
+                                    </Button>
+
+                                    {[...Array(totalPages)].map((_, i) => (
+                                        <Button
+                                            key={i}
+                                            size="sm"
+                                            variant={i === page ? "default" : "outline"}
+                                            onClick={() => setPage(i)}
+                                        >
+                                            {i + 1}
+                                        </Button>
+                                    ))}
+
+                                    <Button
+                                        variant="outline"
+                                        size="sm"
+                                        disabled={page === totalPages - 1}
+                                        onClick={() => setPage(prevState => prevState + 1)}
+                                    >
+                                        Next
+                                    </Button>
+                                </div>
+                            )}
+                        </div>
+                    )}
+                    {filteredFiles && filteredFiles.length === 0 && !isLoading && (
+                        <div className="text-center py-12">
+                            <p className="text-slate-600 text-lg">Không tìm thấy file phù hợp</p>
+                        </div>
+                    )}
+                </div>
+            </section>
+            {(
+                <motion.div
+                    initial={{opacity: 0, scale: 0.9}}
+                    animate={{opacity: 1, scale: 1}}
+                    exit={{opacity: 0, scale: 0.9}}
+                    transition={{duration: 0.3}}
+                    className="fixed bottom-6 right-6 z-50"
+                >
+                    <Link href="/chat" className="group">
+                        <Button
+                            size="lg"
+                            className="flex items-center gap-4 bg-blue-600 hover:bg-blue-700 text-white rounded-full shadow-lg hover:shadow-2xl transition-all duration-300 px-7 py-5 text-lg font-semibold"
+                        >
+                            <MessageCircle className="h-7 w-7 transition-transform group-hover:scale-110"/>
+                            <span>Chat với luật sư AI</span>
+                        </Button>
+                    </Link>
+                </motion.div>
+            )}
         </div>
-      </main>
-      <footer className="row-start-3 flex gap-[24px] flex-wrap items-center justify-center">
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/file.svg"
-            alt="File icon"
-            width={16}
-            height={16}
-          />
-          Learn
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/window.svg"
-            alt="Window icon"
-            width={16}
-            height={16}
-          />
-          Examples
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/globe.svg"
-            alt="Globe icon"
-            width={16}
-            height={16}
-          />
-          Go to nextjs.org →
-        </a>
-      </footer>
-    </div>
-  );
+    )
 }
